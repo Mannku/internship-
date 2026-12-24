@@ -26,6 +26,7 @@ Internship-Portal/
 │   └── app.js              # UI, form handling, API calls, routes
 ├── server.js               # Express server and all API routes
 ├── database.sql            # MySQL schema and sample data
+├── sample-data.sql         # Extra dummy data (optional)
 ├── package.json            # Node dependencies and commands
 ├── .env.example            # Optional database/server settings
 └── README.md
@@ -46,6 +47,12 @@ mysql -u root -p < database.sql
 ```
 
 This creates the `internship_portal` database and sample accounts. Re-importing resets its tables and sample data.
+
+For a fuller demo, add the extra dummy data as well (10 students, 7 companies, 14 internships, 24 applications, 5 messages). It only adds rows, so it is safe to run on a database you are already using:
+
+```bash
+mysql -u root -p internship_portal < sample-data.sql
+```
 
 ### 3. Configure connection settings if necessary
 
@@ -104,3 +111,4 @@ npm run dev
 ## Important
 
 Node.js replaces PHP, but MySQL is still required because this is a real multi-user portal with persistent data. The application cannot provide secure logins, role-based dashboards, or shared internship data as a static browser-only website.
+# internship-
