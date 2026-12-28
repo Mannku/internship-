@@ -25,6 +25,8 @@ Internship-Portal/
 │   ├── index.html          # Single-page front-end entry point
 │   └── app.js              # UI, form handling, API calls, routes
 ├── server.js               # Express server and all API routes
+├── database.js             # MySQL connection, login sessions, setup for a live site
+├── start.js, start.command # One-step start on your own computer
 ├── database.sql            # MySQL schema and sample data
 ├── sample-data.sql         # Extra dummy data (optional)
 ├── package.json            # Node dependencies and commands
@@ -92,6 +94,8 @@ For automatic server restarts during development:
 npm run dev
 ```
 
+Or let the start script ask for your MySQL password, set up the database and open the site: double-click `start.command` on a Mac, or run `node start.js`.
+
 ## Demo Accounts
 
 | Role | Email | Password |
@@ -100,6 +104,8 @@ npm run dev
 | Student | `aarav@student.com` | `student123` |
 | Company | `hr@techspark.com` | `company123` |
 
+These only work on your own computer. A live site locks them.
+
 ## Security Notes
 
 - Passwords use bcrypt hashes through `bcryptjs`.
@@ -107,6 +113,31 @@ npm run dev
 - Sessions are HTTP-only and role-protected.
 - State-changing API calls require a per-session CSRF token.
 - Browser output is HTML-escaped before it is added to the page.
+- Sessions are stored in MySQL, so a server restart does not log anyone out.
+- Eight failed logins to one account lock that account out for 15 minutes from that address. Sign-ups and contact messages are limited too.
+- On a live site, cookies are only sent over HTTPS and the demo accounts are locked.
+
+## Put It Online (Railway)
+
+1. Push the project to GitHub.
+2. On [railway.com](https://railway.com), create a project and add a **MySQL** database.
+3. In the same project, add a service from this GitHub repository.
+4. Open that service's **Variables** and add:
+
+| Name | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `MYSQL_URL` | `${{MySQL.MYSQL_URL}}` (use your database service's name if it is not `MySQL`) |
+| `SESSION_SECRET` | A random text of 32 or more characters, for example from `openssl rand -hex 32` |
+| `ADMIN_EMAIL` | The email you want to log in with as admin |
+| `ADMIN_PASSWORD` | A new password of 12 or more characters |
+| `SAMPLE_DATA` | `true` to fill an empty site with the made-up listings. Leave it out for an empty site. |
+
+5. Deploy, then generate a public domain in the service's networking settings.
+
+The first start creates the tables and the admin login. Later starts keep all data. **Do not import `database.sql` into the live database: it deletes everything first.**
+
+To change the admin password, change `ADMIN_PASSWORD` and redeploy. With another host whose database is reached over the internet, set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` instead of `MYSQL_URL`. The connection then uses TLS; put the provider's CA certificate in `DB_SSL_CA` if it needs one.
 
 ## Important
 

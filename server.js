@@ -7,36 +7,84 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
-const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
+const { pool, production, MySqlSessionStore, prepareLiveDatabase } = require('./database');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const rootDir = __dirname;
 
-const pool = mysql.createPool({
-  host: process.env.DB_HOST || '127.0.0.1',
-  port: Number(process.env.DB_PORT || 3306),
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'internship_portal',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0
-});
+if (production && String(process.env.SESSION_SECRET || '').length < 32) {
+  console.error('Set SESSION_SECRET to a random text of at least 32 characters in the host\'s variables.');
+  process.exit(1);
+}
 
-app.use(express.json({ limit: '1mb' }));
-app.use(session({
-  secret: process.env.SESSION_SECRET || 'internhub-change-this-session-secret',
-  resave: false,
-  saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'lax', secure: false, maxAge: 1000 * 60 * 60 * 4 }
-}));
+app.disable('x-powered-by');
+if (production) app.set('trust proxy', 1); // The host's proxy handles HTTPS and passes on the visitor's address.
 
-app.use((req, res, next) => {
-  if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+app.use((_req, res, next) => {
+  res.set({
+    'Content-Security-Policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin'
+  });
+  if (production) res.set('Strict-Transport-Security', 'max-age=31536000');
   next();
 });
+
+app.use('/api', express.json({ limit: '1mb' }));
+app.use('/api', session({
+  name: 'internhub.sid',
+  store: new MySqlSessionStore(),
+  secret: process.env.SESSION_SECRET || 'internhub-local-development-only',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { httpOnly: true, sameSite: 'lax', secure: production, maxAge: 1000 * 60 * 60 * 4 }
+}));
+
+// Counts recent attempts in memory. Too many from the same place means waiting a while.
+function attemptLimit(max, minutes) {
+  const attempts = new Map();
+  return {
+    blocked(key) {
+      const entry = attempts.get(key);
+      return Boolean(entry && entry.until > Date.now() && entry.count >= max);
+    },
+    add(key) {
+      const now = Date.now();
+      if (attempts.size > 5000) for (const [old, value] of attempts) if (value.until <= now) attempts.delete(old);
+      const entry = attempts.get(key);
+      if (entry && entry.until > now) entry.count += 1;
+      else attempts.set(key, { count: 1, until: now + minutes * 60000 });
+    },
+    clear(key) { attempts.delete(key); }
+  };
+}
+
+// A whole college can share one address, so the limits per address are much looser than those per account.
+const loginByAccount = attemptLimit(8, 15);
+const loginByAddress = attemptLimit(100, 15);
+const signupByAddress = attemptLimit(60, 60);
+const contactByAddress = attemptLimit(20, 60);
+
+function limitPosts(limit) {
+  return (req, res, next) => {
+    if (limit.blocked(req.ip)) return res.status(429).json({ error: 'Too many requests from your network. Please try again later.' });
+    limit.add(req.ip);
+    next();
+  };
+}
+
+// A new session ID at login stops anyone from reusing an ID they knew beforehand.
+function logIn(req, user) {
+  const { csrfToken } = req.session;
+  return new Promise((resolve, reject) => req.session.regenerate(error => {
+    if (error) return reject(error);
+    req.session.csrfToken = csrfToken;
+    req.session.user = user;
+    resolve();
+  }));
+}
 
 function publicUser(user) {
   if (!user) return null;
@@ -67,7 +115,7 @@ function asyncRoute(handler) {
 
 function requireCsrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  if (req.get('x-csrf-token') !== req.session.csrfToken) {
+  if (!req.session.csrfToken || req.get('x-csrf-token') !== req.session.csrfToken) {
     return res.status(403).json({ error: 'Invalid form token. Refresh the page and try again.' });
   }
   next();
@@ -122,16 +170,19 @@ function validateInternship(body) {
   return { data, errors };
 }
 
-app.get('/api/csrf', (req, res) => res.json({ token: req.session.csrfToken }));
+app.get('/api/csrf', (req, res) => {
+  if (!req.session.csrfToken) req.session.csrfToken = crypto.randomBytes(32).toString('hex');
+  res.json({ token: req.session.csrfToken });
+});
 app.get('/api/health', asyncRoute(async (_req, res) => {
   await pool.query('SELECT 1');
   res.json({ ok: true, database: 'connected' });
 }));
-app.get('/api/me', (req, res) => res.json({ user: publicUser(req.session.user) }));
+app.get('/api/me', (req, res) => res.json({ user: publicUser(req.session.user), demo: !production }));
 
 app.use('/api', requireCsrf);
 
-app.post('/api/auth/register/student', asyncRoute(async (req, res) => {
+app.post('/api/auth/register/student', limitPosts(signupByAddress), asyncRoute(async (req, res) => {
   const fullName = text(req.body.full_name, 120); const email = text(req.body.email, 150).toLowerCase();
   const phone = text(req.body.phone, 20); const college = text(req.body.college, 150); const degree = text(req.body.degree, 100);
   const year = Number(req.body.graduation_year); const skills = text(req.body.skills, 255); const password = String(req.body.password || '');
@@ -147,11 +198,11 @@ app.post('/api/auth/register/student', asyncRoute(async (req, res) => {
   if (existing.length) return res.status(409).json({ error: 'A student account with this email already exists.' });
   const hash = await bcrypt.hash(password, 10);
   const [result] = await pool.execute('INSERT INTO students (full_name, email, password, phone, college, degree, graduation_year, skills) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [fullName, email, hash, phone, college, degree, year, skills]);
-  req.session.user = { id: result.insertId, role: 'student', name: fullName, email };
+  await logIn(req, { id: result.insertId, role: 'student', name: fullName, email });
   res.status(201).json({ message: 'Student account created successfully.', user: publicUser(req.session.user) });
 }));
 
-app.post('/api/auth/register/company', asyncRoute(async (req, res) => {
+app.post('/api/auth/register/company', limitPosts(signupByAddress), asyncRoute(async (req, res) => {
   const companyName = text(req.body.company_name, 150); const email = text(req.body.email, 150).toLowerCase();
   const phone = text(req.body.phone, 20); const industry = text(req.body.industry, 100); const location = text(req.body.location, 120);
   const website = text(req.body.website, 200); const description = text(req.body.description, 5000); const password = String(req.body.password || '');
@@ -167,7 +218,7 @@ app.post('/api/auth/register/company', asyncRoute(async (req, res) => {
   if (existing.length) return res.status(409).json({ error: 'A company account with this email already exists.' });
   const hash = await bcrypt.hash(password, 10);
   const [result] = await pool.execute('INSERT INTO companies (company_name, email, password, phone, industry, location, website, description) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [companyName, email, hash, phone, industry, location, website, description]);
-  req.session.user = { id: result.insertId, role: 'company', name: companyName, email };
+  await logIn(req, { id: result.insertId, role: 'company', name: companyName, email });
   res.status(201).json({ message: 'Company account created successfully.', user: publicUser(req.session.user) });
 }));
 
@@ -175,13 +226,19 @@ app.post('/api/auth/login', asyncRoute(async (req, res) => {
   const role = text(req.body.role, 20); const email = text(req.body.email, 150).toLowerCase(); const password = String(req.body.password || '');
   const maps = { student: ['students', 'full_name', 'status'], company: ['companies', 'company_name', 'status'], admin: ['admins', 'name', null] };
   if (!maps[role] || !/^\S+@\S+\.\S+$/.test(email) || !password) return res.status(422).json({ error: 'Enter your email address and password.' });
+  const accountKey = `${req.ip} ${role} ${email}`;
+  if (loginByAccount.blocked(accountKey) || loginByAddress.blocked(req.ip)) return res.status(429).json({ error: 'Too many failed logins. Wait 15 minutes, then try again.' });
   const [table, nameColumn, statusColumn] = maps[role];
   const columns = statusColumn ? `id, ${nameColumn} AS name, email, password, ${statusColumn} AS account_status` : `id, ${nameColumn} AS name, email, password`;
   const [rows] = await pool.execute(`SELECT ${columns} FROM ${table} WHERE email = ? LIMIT 1`, [email]);
   const account = rows[0];
-  if (!account || !(await bcrypt.compare(password, account.password))) return res.status(401).json({ error: 'Invalid email address or password.' });
+  if (!account || !(await bcrypt.compare(password, account.password))) {
+    loginByAccount.add(accountKey); loginByAddress.add(req.ip);
+    return res.status(401).json({ error: 'Invalid email address or password.' });
+  }
+  loginByAccount.clear(accountKey);
   if ((role === 'student' || role === 'company') && account.account_status !== 'active') return res.status(403).json({ error: 'This account is inactive. Contact the administrator.' });
-  req.session.user = { id: account.id, role, name: account.name, email: account.email };
+  await logIn(req, { id: account.id, role, name: account.name, email: account.email });
   res.json({ message: `Welcome back, ${account.name}!`, user: publicUser(req.session.user) });
 }));
 
@@ -224,7 +281,7 @@ app.get('/api/internships/:id', asyncRoute(async (req, res) => {
   res.json({ internship, application, canApply: internship.status === 'Open' && internship.company_status === 'active' && new Date(internship.deadline) >= new Date(new Date().toDateString()) });
 }));
 
-app.post('/api/contact', asyncRoute(async (req, res) => {
+app.post('/api/contact', limitPosts(contactByAddress), asyncRoute(async (req, res) => {
   const name = text(req.body.name, 120); const email = text(req.body.email, 150); const subject = text(req.body.subject, 180); const message = text(req.body.message, 5000);
   if (name.length < 2 || !/^\S+@\S+\.\S+$/.test(email) || subject.length < 3 || message.length < 10) return res.status(422).json({ error: 'Please complete every field with valid information.' });
   await pool.execute('INSERT INTO contact_messages (name, email, subject, message) VALUES (?, ?, ?, ?)', [name, email, subject, message]);
@@ -380,4 +437,14 @@ app.use((error, _req, res, _next) => {
   res.status(500).json({ error: 'Something went wrong on the server. Please try again.' });
 });
 
-app.listen(PORT, () => console.log(`InternHub is running at http://localhost:${PORT}`));
+async function start() {
+  if (production) await prepareLiveDatabase();
+  const server = app.listen(PORT, error => {
+    if (error) throw error;
+    console.log(`InternHub is running ${production ? `on port ${PORT}` : `at http://localhost:${PORT}`}`);
+  });
+  // The host sends SIGTERM before it replaces the app. Finish open requests first.
+  process.on('SIGTERM', () => server.close(() => pool.end().finally(() => process.exit(0))));
+}
+
+start().catch(error => { console.error(`Could not start: ${error.message}`); process.exit(1); });

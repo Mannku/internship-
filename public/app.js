@@ -1,6 +1,6 @@
 /* InternHub front end: vanilla JavaScript client for the Node.js API. */
 const appRoot = document.getElementById('app');
-const state = { user: null, csrf: null, flash: null };
+const state = { user: null, csrf: null, flash: null, demo: false };
 const categories = ['Web Development', 'Software Engineering', 'Data Science', 'UI/UX Design', 'Cybersecurity', 'Digital Marketing', 'Cloud & DevOps', 'Business & Management'];
 const workModes = ['Onsite', 'Remote', 'Hybrid'];
 const demoLogins = {
@@ -68,6 +68,80 @@ function navigate(path) {
   else location.hash = path;
 }
 
+/* ---------- Icons ---------- */
+
+// Line icons on a 24px grid, drawn with the text colour.
+const iconPaths = {
+  home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+  cap: '<path d="M12 5l10 5-10 5L2 10z"/><path d="M6 12.5V17c3 2.6 9 2.6 12 0v-4.5M22 10v5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M4 7l8 6 8-6"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  file: '<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5M8.5 13h7M8.5 17h5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c1-4 4-5.500 7.500-5.500s6.500 1.500 7.500 5.500"/>',
+  users: '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 19c.8-3.500 3.300-5 6.500-5s5.700 1.500 6.500 5M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.600c1.900.7 3 2.100 3.500 4.400"/>',
+  building: '<path d="M5 21V4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v17M15 9h3a1 1 0 0 1 1 1v11M3 21h18M8.500 7.500h3M8.500 11.500h3M8.500 15.500h3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>',
+  pin: '<path d="M12 21c4.500-4.600 7-8 7-11a7 7 0 0 0-14 0c0 3 2.500 6.400 7 11z"/><circle cx="12" cy="10" r="2.500"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>',
+  timer: '<path d="M7 3h10M7 21h10M8 3v3.500c0 2.500 4 3.500 4 5.500s-4 3-4 5.500V21M16 3v3.500c0 2.500-4 3.500-4 5.500s4 3 4 5.500V21"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/>',
+  wallet: '<path d="M4 7a2 2 0 0 1 2-2h11v3M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H5a1 1 0 0 1-1-1z"/><path d="M16 13.500h.1"/>',
+  laptop: '<rect x="5" y="5" width="14" height="10" rx="1.500"/><path d="M2.500 19h19"/>',
+  login: '<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M10 12h10M16.500 8.500L20 12l-3.500 3.500"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>'
+};
+
+function icon(name) {
+  return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name]}</svg>`;
+}
+
+// One picture per field. d, m and l are the dark, middle and light tones set by the field's CSS class.
+const fieldArt = {
+  'Web Development': ['web', '<rect class="d" x="6" y="12" width="48" height="38" rx="6"/><path class="l" d="M10 24h40v18a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4z"/><circle class="x" cx="13" cy="18" r="2"/><circle class="m" cx="20" cy="18" r="2"/><path class="line" d="M24 30l-6 5 6 5M36 30l6 5-6 5M32 28l-4 14"/>'],
+  'Software Engineering': ['software', '<rect class="m" x="14" y="8" width="42" height="32" rx="6"/><rect class="d" x="6" y="18" width="44" height="34" rx="6"/><path class="line pale" d="M14 28l6 6-6 6"/><rect class="x" x="25" y="38" width="15" height="4" rx="2"/>'],
+  'Data Science': ['data', '<rect class="l" x="6" y="8" width="50" height="46" rx="7"/><rect class="m" x="14" y="32" width="8" height="15" rx="2"/><rect class="d" x="27" y="24" width="8" height="23" rx="2"/><rect class="m" x="40" y="17" width="8" height="30" rx="2"/><circle class="x" cx="44" cy="13" r="5"/>'],
+  'UI/UX Design': ['design', '<rect class="l" x="6" y="8" width="34" height="34" rx="7"/><circle class="m" cx="23" cy="25" r="9"/><path class="d" d="M24 52l4-13 20-20 9 9-20 20z"/><path class="x" d="M24 52l4-13 9 9z"/>'],
+  Cybersecurity: ['cyber', '<path class="d" d="M31 5l21 8v15c0 14-9 23-21 28C19 51 10 42 10 28V13z"/><path class="m" d="M31 5l21 8v15c0 14-9 23-21 28z"/><circle class="x" cx="31" cy="26" r="6"/><path class="x" d="M28.500 29h5l2 12h-9z"/>'],
+  'Digital Marketing': ['marketing', '<path class="m" d="M16 36h9l4 16h-9z"/><path class="d" d="M44 10v36L24 38H12a6 6 0 0 1-6-6v-8a6 6 0 0 1 6-6h12z"/><path class="l" d="M44 10a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5z"/><path class="line spark" d="M54 20l5-3M55 28h5M54 36l5 3"/>'],
+  'Cloud & DevOps': ['cloud', '<path class="m" d="M20 44a12 12 0 0 1-1-24 16 16 0 0 1 30-1 12.500 12.500 0 0 1-1 25z"/><path class="d" d="M14 48a9 9 0 0 1 0-18 13 13 0 0 1 24-3 10.500 10.500 0 0 1 1 21z"/><path class="line pale" d="M27 45V34M22 38l5-5 5 5"/>'],
+  'Business & Management': ['business', '<path class="line dark" d="M23 18v-5a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v5"/><rect class="d" x="6" y="17" width="51" height="36" rx="7"/><path class="m" d="M6 24a7 7 0 0 1 7-7h37a7 7 0 0 1 7 7v7L31 38 6 31z"/><rect class="x" x="26" y="32" width="11" height="10" rx="3"/>']
+};
+
+function fieldPicture(category) {
+  const [, art] = fieldArt[category] || fieldArt['Business & Management'];
+  return `<svg class="art" viewBox="0 0 62 60" aria-hidden="true">${art}</svg>`;
+}
+
+function fieldClass(category) {
+  return `field-${(fieldArt[category] || fieldArt['Business & Management'])[0]}`;
+}
+
+// Companies have no uploaded logo, so each gets its initials on a colour that never changes.
+function companyMark(name) {
+  const letters = String(name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+  const tone = [...String(name)].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 6;
+  return `<span class="mark mark-${tone}" aria-hidden="true">${escapeHtml(letters)}</span>`;
+}
+
+function daysLeft(value) {
+  const date = toDate(value); if (!date) return '';
+  const days = Math.round((new Date(date.toDateString()) - new Date(new Date().toDateString())) / 86400000);
+  if (days < 0) return 'Closed';
+  return days === 0 ? 'Last day to apply' : `${plural(days, 'day')} left`;
+}
+
+function placeText(item) {
+  return item.work_mode === 'Remote' ? 'Remote' : `${item.location}, ${item.work_mode.toLowerCase()}`;
+}
+
+function chips(value, limit = Infinity) {
+  const skills = String(value || '').split(',').map(skill => skill.trim()).filter(Boolean); const extra = skills.length - limit;
+  return `<ul class="chips">${skills.slice(0, limit).map(skill => `<li>${escapeHtml(skill)}</li>`).join('')}${extra > 0 ? `<li>+${extra}<span class="sr-only"> more skills</span></li>` : ''}</ul>`;
+}
+
 /* ---------- API ---------- */
 
 async function getCsrf() {
@@ -95,27 +169,46 @@ async function api(url, options = {}) {
 async function loadCurrentUser() {
   const data = await api('/api/me');
   state.user = data.user;
+  state.demo = data.demo; // false on a live site, where the demo accounts are locked
 }
 
 /* ---------- Page frame ---------- */
 
-function navLink(href, label, current) {
-  return `<a href="#${href}" ${current ? 'aria-current="page"' : ''}>${label}</a>`;
+function navLink(href, label, current, iconName = '') {
+  return `<a href="#${href}" ${current ? 'aria-current="page"' : ''}>${iconName ? icon(iconName) : ''}${label}</a>`;
 }
 
-function header() {
-  const user = state.user; const path = routePath();
-  const account = user
-    ? `${navLink(`/${user.role}/dashboard`, escapeHtml(user.name), path.startsWith(`/${user.role}`))}<button class="btn btn-plain btn-small" type="button" data-action="logout">Log out</button>`
-    : `${navLink('/login/student', 'Log in', path.startsWith('/login'))}<a class="btn btn-small" href="#/register/student">Sign up</a>`;
-  return `<header class="site-header"><div class="wrap">
+function sidebar() {
+  const user = state.user; const path = routePath().split('?')[0];
+  const canPost = !user || user.role === 'company';
+  const account = user ? `<p class="nav-title">Your account</p>${dashboardLinks[user.role].map(([key, label, iconName]) => navLink(`/${user.role}/${key}`, label, path === `/${user.role}/${key}`, iconName)).join('')}` : '';
+  const promos = user ? '' : `<div class="promos">
+      <a class="promo" href="#/register/company"><strong>Post an internship</strong><span>Register your company and get applicants in one list.</span></a>
+      <a class="promo promo-violet" href="#/register/student"><strong>Create a student account</strong><span>Sign up once, then apply to any listing.</span></a>
+    </div>`;
+  return `<aside class="sidebar" id="siteNav">
     <a class="brand" href="#/"><img src="/assets/images/logo-mark.svg" alt="">InternHub</a>
-    <button class="btn btn-plain btn-small nav-toggle" type="button" data-action="toggle-menu" aria-controls="siteNav" aria-expanded="false">Menu</button>
-    <nav class="site-nav" id="siteNav" aria-label="Main">
-      <div>${navLink('/internships', 'Internships', path.startsWith('/internships'))}${navLink('/about', 'How it works', path === '/about')}${navLink('/contact', 'Contact', path === '/contact')}</div>
-      <div>${account}</div>
-    </nav>
-  </div></header>`;
+    ${canPost ? `<a class="post-btn" href="#${user ? '/company/add' : '/register/company'}">${icon('plus')}Post</a>` : ''}
+    <nav aria-label="Main">
+      ${navLink('/', 'Home', path === '/', 'home')}${navLink('/internships', 'Internships', path.startsWith('/internships'), 'cap')}${navLink('/about', 'How it works', path === '/about', 'info')}${navLink('/contact', 'Contact', path === '/contact', 'mail')}
+      ${account}
+    </nav>${promos}
+  </aside><button class="backdrop" type="button" data-action="toggle-menu" aria-label="Close menu" tabindex="-1"></button>`;
+}
+
+function topbar(title) {
+  const user = state.user; const [path, query = ''] = routePath().split('?');
+  const search = path === '/internships' ? new URLSearchParams(query).get('q') || '' : '';
+  const account = user
+    ? `<a class="who" href="#/${user.role}/dashboard" title="Your dashboard"><span class="avatar" aria-hidden="true">${escapeHtml(user.name[0].toUpperCase())}</span><span class="who-name">${escapeHtml(user.name)}</span></a><button class="btn btn-plain btn-small" type="button" data-action="logout">Log out</button>`
+    : `<a class="btn btn-soft btn-small for-companies" href="#/login/company">${icon('building')}For companies</a><a class="btn btn-small" href="#/login/student">${icon('login')}Log in</a>`;
+  return `<header class="topbar">
+    <button class="icon-btn nav-toggle" type="button" data-action="toggle-menu" aria-controls="siteNav" aria-expanded="false" aria-label="Menu">${icon('menu')}</button>
+    <a class="brand brand-small" href="#/"><img src="/assets/images/logo-mark.svg" alt="">InternHub</a>
+    ${title ? `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/" aria-label="Home">${icon('home')}</a><span aria-hidden="true">/</span><span class="crumb">${escapeHtml(title)}</span></nav>` : ''}
+    <form class="top-search" data-action="search" role="search">${icon('search')}<input name="q" type="search" value="${escapeHtml(search)}" aria-label="Search internships by role, skill or company" placeholder="Search role, skill or company"></form>
+    <div class="top-account">${account}</div>
+  </header>`;
 }
 
 function footer() {
@@ -134,9 +227,9 @@ function flashHtml() {
 
 function page(title, content) {
   document.title = title ? `${title} | InternHub` : 'InternHub';
-  appRoot.innerHTML = `${header()}<main>${flashHtml()}${content}</main>${footer()}`;
-  // On phones the account tabs scroll sideways; keep the current one in view.
-  const tabs = appRoot.querySelector('.tabs'); const current = tabs?.querySelector('[aria-current]');
+  appRoot.innerHTML = `<div class="shell" id="shell">${sidebar()}<div class="stage">${topbar(title)}<main>${flashHtml()}${content}</main>${footer()}</div></div>`;
+  // On phones these rows scroll sideways; keep the current item in view.
+  const tabs = appRoot.querySelector('.tabs, .pills'); const current = tabs?.querySelector('[aria-current]');
   if (current) tabs.scrollLeft = current.offsetLeft - tabs.offsetLeft - 40;
 }
 
@@ -158,7 +251,7 @@ function field(label, name, { value = '', type = 'text', required = true, hint =
 function table(headings, rows, emptyMessage) {
   if (!rows.length) return `<div class="empty"><p class="soft">${emptyMessage}</p></div>`;
   const cell = (html, index) => `<td data-label="${headings[index]}" ${headings[index] ? '' : 'class="actions-cell"'}>${html}</td>`;
-  return `<table><thead><tr>${headings.map(text => `<th scope="col">${text}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<div class="table-card"><table><thead><tr>${headings.map(text => `<th scope="col">${text}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(cell).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 function statusButton(action, id, value, label, danger = false) {
@@ -168,11 +261,24 @@ function statusButton(action, id, value, label, danger = false) {
 /* ---------- Public pages ---------- */
 
 function listing(item) {
-  const place = item.work_mode === 'Remote' ? 'Remote' : `${item.location}, ${item.work_mode.toLowerCase()}`;
   return `<article class="listing">
-    <div><h3><a href="#/internships/${item.id}">${escapeHtml(item.title)}</a></h3><p>${escapeHtml(item.company_name)}</p><p class="soft small">${escapeHtml(place)} · ${escapeHtml(item.duration.toLowerCase())}</p></div>
-    <div class="listing-side"><div class="pay">${money(item.stipend)}</div><p class="soft small">Apply by ${dateText(item.deadline, false)}</p></div>
+    <div class="listing-top"><div><h3><a href="#/internships/${item.id}">${escapeHtml(item.title)}</a></h3><p>${escapeHtml(item.company_name)}</p></div>${companyMark(item.company_name)}</div>
+    <ul class="meta"><li>${icon('clock')}${escapeHtml(item.duration)}</li><li>${icon('users')}${plural(item.openings, 'opening')}</li><li>${icon('pin')}${escapeHtml(placeText(item))}</li></ul>
+    <div class="listing-mid">${chips(item.skills_required, 2)}<span class="pay">${money(item.stipend)}</span></div>
+    <div class="listing-foot"><span>Posted ${dateText(item.created_at)}</span><span>${icon('timer')}${daysLeft(item.deadline)}</span></div>
   </article>`;
+}
+
+function poster(item) {
+  return `<article class="poster ${fieldClass(item.category)}">
+    <div class="poster-art"><span class="poster-company">${companyMark(item.company_name)}${escapeHtml(item.company_name)}</span>${fieldPicture(item.category)}<span class="poster-pay">${money(item.stipend)}</span></div>
+    <ul class="chips"><li>${escapeHtml(item.work_mode)}</li><li>${daysLeft(item.deadline)}</li></ul>
+    <h3><a href="#/internships/${item.id}">${escapeHtml(item.title)}</a></h3>
+  </article>`;
+}
+
+function closingSoon(items) {
+  return `<aside class="side-panel"><h2>Closing soon</h2><ul>${[...items].sort(byDeadline).slice(0, 6).map(item => `<li>${companyMark(item.company_name)}<div><a href="#/internships/${item.id}">${escapeHtml(item.title)}</a><span>${daysLeft(item.deadline)}</span></div></li>`).join('')}</ul></aside>`;
 }
 
 function byDeadline(a, b) {
@@ -181,23 +287,22 @@ function byDeadline(a, b) {
 
 async function renderHome() {
   const [stats, listings, categoryData] = await Promise.all([api('/api/stats'), api('/api/internships'), api('/api/categories')]);
-  const open = listings.internships; const next = [...open].sort(byDeadline)[0];
+  const open = listings.internships; const companies = [...new Set(open.map(item => item.company_name))];
   const intro = open.length
-    ? `${plural(stats.internships, 'internship')} open at ${plural(new Set(open.map(item => item.company_id)).size, 'company', 'companies')}. The next deadline is ${dateText(next.deadline, false)}.`
+    ? `${plural(stats.internships, 'internship')} open at ${plural(companies.length, 'company', 'companies')} right now.`
     : 'Nothing is open right now. New internships show up here as soon as companies post them.';
-  const fields = categoryData.categories.map(row => `<li><a href="#/internships?category=${encodeURIComponent(row.category)}">${escapeHtml(row.category)}</a><span class="soft">${row.count}</span></li>`).join('');
-  page('', `<section class="search-band"><div class="wrap">
-      <h1>Internships you can apply to today</h1><p>${intro}</p>
-      <form class="search-line" data-action="home-search"><input name="q" type="search" aria-label="Role, skill or company" placeholder="Role, skill or company"><select name="work_mode" aria-label="Work mode"><option value="">Anywhere</option>${workModes.map(mode => `<option>${mode}</option>`).join('')}</select><button class="btn" type="submit">Search</button></form>
-    </div></section>
-    <div class="wrap with-side">
-      <section><div class="list-head"><h2>Latest</h2><a href="#/internships">See all ${open.length || ''}</a></div>${open.slice(0, 6).map(listing).join('') || '<div class="empty"><p class="soft">No open internships yet.</p></div>'}</section>
-      <aside class="side">
-        ${fields ? `<section><h2>By field</h2><ul class="field-list">${fields}</ul></section>` : ''}
-        ${state.user ? '' : `<section><h2>Applying for the first time?</h2><p>Make an account once, then apply to any listing with a short note and a link to your resume.</p><a class="btn btn-plain" href="#/register/student">Create student account</a></section>
-        <section><h2>Hiring interns?</h2><p><a href="#/register/company">Register your company</a> and post a role. Applications arrive in one list.</p></section>`}
-      </aside>
-    </div>`);
+  const tiles = categoryData.categories.map(row => `<li><a class="tile ${fieldClass(row.category)}" href="#/internships?category=${encodeURIComponent(row.category)}"><strong>${escapeHtml(row.category)}</strong><span>${row.count} open</span>${fieldPicture(row.category)}</a></li>`).join('');
+  page('', `<div class="wrap">
+    <div class="home-head"><h1>Find Your <span>Internship!</span></h1><p>${intro}</p></div>
+    ${tiles ? `<ul class="tiles">${tiles}</ul>` : ''}
+    ${open.length ? `<section class="block"><div class="block-head"><h2>Closing soon</h2><a href="#/internships?sort=deadline">See all by deadline</a></div><div class="posters">${[...open].sort(byDeadline).slice(0, 4).map(poster).join('')}</div></section>` : ''}
+    <section class="block"><div class="block-head"><h2>Latest internships</h2><a href="#/internships">See all ${open.length || ''}</a></div>${open.length ? `<div class="cards">${open.slice(0, 6).map(listing).join('')}</div>` : '<div class="empty"><p class="soft">No open internships yet.</p></div>'}</section>
+    ${companies.length ? `<section class="block hiring"><h2>Companies hiring now</h2><ul>${companies.slice(0, 10).map(name => `<li><a href="#/internships?q=${encodeURIComponent(name)}">${companyMark(name)}${escapeHtml(name)}</a></li>`).join('')}</ul></section>` : ''}
+    ${state.user ? '' : `<section class="block invites">
+      <div class="invite"><h2>Applying for the first time?</h2><p>Make an account once, then apply to any listing with a short note and a link to your resume.</p><a class="btn" href="#/register/student">Create student account</a></div>
+      <div class="invite invite-violet"><h2>Hiring interns?</h2><p>Register your company and post a role. Applications arrive in one list.</p><a class="btn" href="#/register/company">Register your company</a></div>
+    </section>`}
+  </div>`);
 }
 
 const sorters = {
@@ -207,21 +312,27 @@ const sorters = {
 
 async function renderInternships(query = '') {
   const params = new URLSearchParams(query); const get = name => params.get(name) || '';
-  const { internships } = await api(`/api/internships${query ? `?${query}` : ''}`);
-  if (sorters[get('sort')]) internships.sort(sorters[get('sort')]);
   const filtered = ['q', 'category', 'location', 'work_mode'].some(get);
+  const all = (await api('/api/internships')).internships;
+  const internships = filtered ? (await api(`/api/internships?${query}`)).internships : [...all];
+  if (sorters[get('sort')]) internships.sort(sorters[get('sort')]);
+  const cities = [...new Set([...all.map(item => item.location), get('location')].filter(Boolean))].sort();
+  const categoryLink = category => {
+    const next = new URLSearchParams(query); if (category) next.set('category', category); else next.delete('category');
+    return `/internships${String(next) ? `?${next}` : ''}`;
+  };
+  const pill = (label, name, options) => `<label class="pill-select ${get(name) ? 'on' : ''}"><span class="sr-only">${label}</span><select name="${name}">${options.map(([key, text]) => `<option value="${escapeHtml(key)}" ${key === get(name) ? 'selected' : ''}>${escapeHtml(text)}</option>`).join('')}</select></label>`;
+  const same = values => values.map(value => [value, value]);
   page('Internships', `<div class="wrap">
-    <div class="page-head"><h1>Internships</h1></div>
-    <form class="filters" data-action="filter-internships">
-      ${field('Search', 'q', { value: get('q'), type: 'search', required: false, attrs: 'placeholder="Role, skill or company"' })}
-      ${field('Field', 'category', { value: get('category'), required: false, options: [['', 'All fields'], ...categories] })}
-      ${field('City', 'location', { value: get('location'), required: false })}
-      ${field('Work mode', 'work_mode', { value: get('work_mode'), required: false, options: [['', 'Any'], ...workModes] })}
-      ${field('Sort by', 'sort', { value: get('sort'), required: false, options: [['', 'Newest'], ['deadline', 'Closing soonest'], ['stipend', 'Highest stipend']] })}
-      <button class="btn" type="submit">Search</button>
-    </form>
-    <div class="list-head"><h2>${plural(internships.length, 'internship')}${filtered ? ' found' : ' open'}</h2>${filtered ? '<a href="#/internships">Clear search</a>' : ''}</div>
-    ${internships.map(listing).join('') || '<div class="empty"><h3>Nothing matches that search</h3><p class="soft">Try one word instead of several, or remove the city.</p></div>'}
+    <div class="page-head"><div><h1>${plural(internships.length, get('category') ? `${escapeHtml(get('category'))} internship` : 'internship')}${get('q') ? ` for “${escapeHtml(get('q'))}”` : ''}</h1><p>Every listing shows its stipend, duration and deadline.</p></div></div>
+    <nav class="pills" aria-label="Field">${navLink(categoryLink(''), 'All fields', !get('category'))}${categories.map(category => navLink(escapeHtml(categoryLink(category)), `<span class="pill-art ${fieldClass(category)}">${fieldPicture(category)}</span>${escapeHtml(category)}`, get('category') === category)).join('')}</nav>
+    <div class="browse"><div>
+      <form class="filters" data-action="filter-internships"><input type="hidden" name="q" value="${escapeHtml(get('q'))}"><input type="hidden" name="category" value="${escapeHtml(get('category'))}">
+        ${pill('Work mode', 'work_mode', [['', 'Work mode'], ...same(workModes)])}${pill('City', 'location', [['', 'City'], ...same(cities)])}${pill('Sort by', 'sort', [['', 'Newest first'], ['deadline', 'Closing soonest'], ['stipend', 'Highest stipend']])}
+        ${filtered ? '<a href="#/internships">Clear all</a>' : ''}
+      </form>
+      <div class="cards cards-one">${internships.map(listing).join('') || '<div class="empty"><h3>Nothing matches that search</h3><p class="soft">Try one word instead of several, or clear a filter.</p></div>'}</div>
+    </div>${all.length ? closingSoon(all) : ''}</div>
   </div>`);
 }
 
@@ -242,22 +353,25 @@ function applyBox(item, data) {
 
 async function renderDetails(id) {
   const data = await api(`/api/internships/${id}`); const item = data.internship;
-  const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-  page(item.title, `<div class="wrap"><a class="back" href="#/internships">All internships</a><div class="detail">
+  const fact = (iconName, label, value) => `<div>${icon(iconName)}<dt>${label}</dt><dd>${value}</dd></div>`;
+  page(item.title, `<div class="wrap"><div class="detail">
     <article>
-      <h1>${escapeHtml(item.title)}</h1><p class="company">${escapeHtml(item.company_name)}</p>
-      <dl class="facts">${fact('Stipend', money(item.stipend))}${fact('Duration', escapeHtml(item.duration))}${fact('Apply by', dateText(item.deadline))}${fact('City', escapeHtml(item.location))}${fact('Work mode', escapeHtml(item.work_mode))}${fact('Openings', item.openings)}</dl>
-      <h2>The internship</h2><p>${escapeHtml(item.description)}</p>
-      <h2>What you'll do</h2><ul>${sentences(item.responsibilities).map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
-      <h2>Skills they're looking for</h2><p>${escapeHtml(item.skills_required)}</p>
-      <h2>About ${escapeHtml(item.company_name)}</h2><p>${escapeHtml(item.company_description)}</p>${item.website ? `<p><a href="${escapeHtml(item.website)}" target="_blank" rel="noreferrer">Company website</a></p>` : ''}
+      <header class="detail-head ${fieldClass(item.category)}"><div class="cover">${fieldPicture(item.category)}</div>
+        <div class="detail-title">${companyMark(item.company_name)}<div><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(item.company_name)}</p></div></div>
+        <ul class="meta"><li>${icon('pin')}${escapeHtml(placeText(item))}</li><li>${icon('calendar')}Posted ${dateText(item.created_at)}</li><li>${icon('timer')}${daysLeft(item.deadline)}</li></ul>
+      </header>
+      <dl class="facts">${fact('wallet', 'Stipend', money(item.stipend))}${fact('clock', 'Duration', escapeHtml(item.duration))}${fact('calendar', 'Apply by', dateText(item.deadline))}${fact('pin', 'City', escapeHtml(item.location))}${fact('laptop', 'Work mode', escapeHtml(item.work_mode))}${fact('users', 'Openings', item.openings)}</dl>
+      <section><h2>The internship</h2><p>${escapeHtml(item.description)}</p></section>
+      <section><h2>What you'll do</h2><ul class="tasks">${sentences(item.responsibilities).map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul></section>
+      <section><h2>Skills they're looking for</h2>${chips(item.skills_required)}</section>
+      <section><h2>About ${escapeHtml(item.company_name)}</h2><p>${escapeHtml(item.company_description)}</p>${item.website ? `<p><a href="${escapeHtml(item.website)}" target="_blank" rel="noreferrer">Company website</a></p>` : ''}</section>
     </article>
     <aside class="apply-box">${applyBox(item, data)}</aside>
   </div></div>`);
 }
 
 function renderAbout() {
-  page('How it works', `<div class="wrap"><div class="page-head"><h1>How it works</h1></div><div class="prose">
+  page('How it works', `<div class="wrap"><div class="page-head"><h1>How it works</h1></div><div class="prose card">
     <h2>If you're a student</h2><p>Browse without an account. When you find something you like, sign up, write a short note about yourself and add a link to your resume. Your applications page shows whether the company has replied.</p>
     <h2>If you're a company</h2><p>Register, then post the role with its stipend, duration and deadline. You'll see every applicant with their college, skills and note, and you can accept or reject them from the same list.</p>
     <h2>About the project</h2><p>InternHub was made for an Internet and Web Technologies course. It uses HTML, CSS and plain JavaScript in the browser, with Node.js, Express and MySQL behind it.</p>
@@ -267,7 +381,7 @@ function renderAbout() {
 
 function renderContact() {
   page('Contact', `<div class="wrap"><div class="page-head"><div><h1>Contact us</h1><p>Something broken, or a question about a listing? Your message goes to the site admin.</p></div></div>
-    <form class="form-page" data-action="contact"><div class="pair">${field('Your name', 'name', { value: state.user?.name })}${field('Email', 'email', { type: 'email', value: state.user?.email, hint: 'So we can write back.' })}</div>
+    <form class="form-page card" data-action="contact"><div class="pair">${field('Your name', 'name', { value: state.user?.name })}${field('Email', 'email', { type: 'email', value: state.user?.email, hint: 'So we can write back.' })}</div>
     ${field('Subject', 'subject', { attrs: 'minlength="3"' })}${field('Message', 'message', { area: true, attrs: 'minlength="10"' })}<button class="btn" type="submit">Send message</button></form></div>`);
 }
 
@@ -296,25 +410,31 @@ function renderAuth(role = 'student', register = false) {
     ? `${role === 'student' ? studentFields({}, true) : companyFields()}<div class="pair">${field('Password', 'password', { type: 'password', hint: 'At least 6 characters.', attrs: passwordRules })}${field('Type it again', 'confirm_password', { type: 'password', attrs: passwordRules })}</div>`
     : `${field('Email', 'email', { type: 'email', attrs: 'autocomplete="email"' })}${field('Password', 'password', { type: 'password', attrs: passwordRules })}`;
   page(register ? 'Sign up' : 'Log in', `<div class="wrap"><div class="auth ${register ? 'wide' : ''}">
-    <h1>${register ? 'Create an account' : 'Log in'}</h1>
-    <nav class="tabs" aria-label="Account type">${roles.map(key => navLink(`/${base}/${key}`, names[key], key === role)).join('')}</nav>
+    <div class="auth-side"><h2>${{ student: 'Apply with one short note', company: 'Every applicant in one list', admin: 'Site administration' }[role]}</h2><p>${{ student: 'Add your resume link once per application and see when the company replies.', company: 'Post a role, read each student\'s note, then accept or reject.', admin: 'Manage accounts, listings and messages.' }[role]}</p><img src="/assets/images/hero-illustration.svg" alt=""></div>
+    <div class="auth-main"><h1>${register ? 'Create an account' : 'Log in'}</h1>
+    <nav class="tabs segmented" aria-label="Account type">${roles.map(key => navLink(`/${base}/${key}`, names[key], key === role)).join('')}</nav>
     <form data-action="${register ? `register-${role}` : 'login'}" data-role="${role}">${fields}<button class="btn btn-wide" type="submit">${register ? 'Create account' : 'Log in'}</button></form>
-    ${!register && demoLogins[role] ? `<p class="demo">Just looking around? <button class="link-btn" type="button" data-action="use-demo" data-role="${role}">Fill in the demo ${role} login</button></p>` : ''}
+    ${!register && state.demo && demoLogins[role] ? `<p class="demo">Just looking around? <button class="link-btn" type="button" data-action="use-demo" data-role="${role}">Fill in the demo ${role} login</button></p>` : ''}
     ${role === 'admin' ? '' : `<p class="auth-foot">${register ? `Already have an account? <a href="#/login/${role}">Log in</a>` : `New here? <a href="#/register/${role}">Create an account</a>`}</p>`}
-  </div></div>`);
+  </div></div></div>`);
 }
 
 /* ---------- Signed-in pages ---------- */
 
 const dashboardLinks = {
-  student: [['dashboard', 'Overview'], ['applications', 'Applications'], ['profile', 'Profile']],
-  company: [['dashboard', 'Listings'], ['applications', 'Applicants'], ['add', 'Post an internship']],
-  admin: [['dashboard', 'Overview'], ['students', 'Students'], ['companies', 'Companies'], ['internships', 'Internships'], ['applications', 'Applications'], ['messages', 'Messages']]
+  student: [['dashboard', 'Overview', 'grid'], ['applications', 'Applications', 'file'], ['profile', 'Profile', 'user']],
+  company: [['dashboard', 'Listings', 'grid'], ['applications', 'Applicants', 'users'], ['add', 'Post an internship', 'plus']],
+  admin: [['dashboard', 'Overview', 'grid'], ['students', 'Students', 'user'], ['companies', 'Companies', 'building'], ['internships', 'All listings', 'cap'], ['applications', 'Applications', 'file'], ['messages', 'Messages', 'mail']]
 };
 
+// The sidebar holds these links on wide screens; the tabs replace it on phones and tablets.
 function dashboardPage(role, active, title, content, action = '') {
   page(title, `<div class="wrap"><div class="page-head"><h1>${escapeHtml(title)}</h1>${action}</div>
-    <nav class="tabs" aria-label="Your account">${dashboardLinks[role].map(([key, label]) => navLink(`/${role}/${key}`, label, key === active)).join('')}</nav>${content}</div>`);
+    <nav class="tabs account-tabs" aria-label="Your account">${dashboardLinks[role].map(([key, label]) => navLink(`/${role}/${key}`, label, key === active)).join('')}</nav>${content}</div>`);
+}
+
+function statTiles(items) {
+  return `<ul class="stats">${items.map(([label, value, tone = '', href = '']) => `<li class="${tone}">${href ? `<a href="#${href}">${label}</a>` : `<span>${label}</span>`}<strong>${value}</strong></li>`).join('')}</ul>`;
 }
 
 function panel(content) {
@@ -340,7 +460,7 @@ function studentSummary({ total, pending, accepted }) {
 async function renderStudentDashboard() {
   const { stats, recent } = await api('/api/student/dashboard');
   const rows = recent.map(item => [roleCell(item, item.company_name), dateText(item.applied_at), status(item.status)]);
-  dashboardPage('student', 'dashboard', `Hi, ${state.user.name.split(' ')[0]}`, `<p class="summary">${studentSummary(stats)}</p>${panel(`<div class="panel-head"><h2>Recent applications</h2>${recent.length ? '<a href="#/student/applications">See all</a>' : ''}</div>${table(['Internship', 'Applied', 'Status'], rows, 'Your applications will be listed here.')}`)}`, '<a class="btn" href="#/internships">Find internships</a>');
+  dashboardPage('student', 'dashboard', `Hi, ${state.user.name.split(' ')[0]}`, `<p class="summary">${studentSummary(stats)}</p>${statTiles([['Applications sent', stats.total], ['Waiting for a reply', stats.pending, 'wait'], ['Accepted', stats.accepted, 'good'], ['Rejected', stats.rejected, 'bad']])}${panel(`<div class="panel-head"><h2>Recent applications</h2>${recent.length ? '<a href="#/student/applications">See all</a>' : ''}</div>${table(['Internship', 'Applied', 'Status'], rows, 'Your applications will be listed here.')}`)}`, '<a class="btn" href="#/internships">Find internships</a>');
 }
 
 async function renderStudentApplications() {
@@ -351,19 +471,19 @@ async function renderStudentApplications() {
 
 async function renderStudentProfile() {
   const { profile } = await api('/api/student/profile');
-  dashboardPage('student', 'profile', 'Your profile', `<form class="form-page" data-action="student-profile"><p class="soft">Companies see these details when you apply.</p>${studentFields(profile)}<button class="btn" type="submit">Save profile</button></form>`);
+  dashboardPage('student', 'profile', 'Your profile', `<form class="form-page card" data-action="student-profile"><p class="soft">Companies see these details when you apply.</p>${studentFields(profile)}<button class="btn" type="submit">Save profile</button></form>`);
 }
 
 async function renderCompanyDashboard() {
   const { stats, listings } = await api('/api/company/dashboard');
   const rows = listings.map(item => [roleCell(item, `${item.location}, ${item.work_mode.toLowerCase()}`), dateText(item.deadline), item.application_count, status(item.status), `<a href="#/company/edit/${item.id}">Edit</a>`]);
   const summary = Number(stats.pending) ? `${plural(stats.pending, 'applicant is', 'applicants are')} waiting for your decision. <a href="#/company/applications">Review them</a>` : stats.listings ? 'No one is waiting for a decision.' : 'Post your first internship and applicants will show up here.';
-  dashboardPage('company', 'dashboard', state.user.name, `<p class="summary">${summary}</p>${panel(table(['Internship', 'Deadline', 'Applicants', 'Status', ''], rows, 'You haven\'t posted anything yet.'))}`, '<a class="btn" href="#/company/add">Post an internship</a>');
+  dashboardPage('company', 'dashboard', state.user.name, `<p class="summary">${summary}</p>${statTiles([['Listings', stats.listings], ['Open now', stats.open, 'good'], ['Applicants', stats.applications], ['Waiting for a decision', stats.pending, 'wait']])}${panel(table(['Internship', 'Deadline', 'Applicants', 'Status', ''], rows, 'You haven\'t posted anything yet.'))}`, '<a class="btn" href="#/company/add">Post an internship</a>');
 }
 
 async function renderCompanyForm(id) {
   const item = id ? (await api(`/api/company/internships/${id}`)).internship : {};
-  dashboardPage('company', id ? '' : 'add', id ? 'Edit internship' : 'Post an internship', `<form class="form-page" data-action="internship-form" data-id="${item.id || ''}">
+  dashboardPage('company', id ? '' : 'add', id ? 'Edit internship' : 'Post an internship', `<form class="form-page card" data-action="internship-form" data-id="${item.id || ''}">
     ${field('Title', 'title', { value: item.title, hint: 'Say what the intern will be, like "Frontend intern".', attrs: 'minlength="3"' })}
     <div class="pair">${field('Field', 'category', { value: item.category, options: categories })}${field('Work mode', 'work_mode', { value: item.work_mode, options: workModes })}
     ${field('City', 'location', { value: item.location })}${field('Duration', 'duration', { value: item.duration, attrs: 'placeholder="3 months"' })}
@@ -390,8 +510,8 @@ async function renderCompanyApplications() {
 
 async function renderAdminDashboard() {
   const { counts } = await api('/api/admin/dashboard');
-  const row = (key, label) => [`<a href="#/admin/${key}">${label}</a>`, counts[key === 'messages' ? 'contact_messages' : key]];
-  dashboardPage('admin', 'dashboard', 'Admin', panel(table(['On the site', 'Total'], [row('students', 'Students'), row('companies', 'Companies'), row('internships', 'Internships'), row('applications', 'Applications'), row('messages', 'Contact messages')], '')));
+  const tile = (key, label) => [label, counts[key === 'messages' ? 'contact_messages' : key], '', `/admin/${key}`];
+  dashboardPage('admin', 'dashboard', 'Admin', statTiles([tile('students', 'Students'), tile('companies', 'Companies'), tile('internships', 'Internships'), tile('applications', 'Applications'), tile('messages', 'Contact messages')]));
 }
 
 function accountToggle(action, item) {
@@ -414,7 +534,7 @@ async function renderAdminInternships() {
   const { internships } = await api('/api/admin/internships');
   const rows = internships.map(item => [roleCell(item, item.company_name), dateText(item.deadline), item.application_count, status(item.status),
     `<div class="actions">${item.status === 'Open' ? statusButton('admin-internship-status', item.id, 'Closed', 'Close') : statusButton('admin-internship-status', item.id, 'Open', 'Reopen')}<button class="link-btn danger" type="button" data-action="admin-delete-internship" data-id="${item.id}">Delete</button></div>`]);
-  dashboardPage('admin', 'internships', 'Internships', panel(table(['Internship', 'Deadline', 'Applicants', 'Status', ''], rows, 'No internships have been posted yet.')));
+  dashboardPage('admin', 'internships', 'All listings', panel(table(['Internship', 'Deadline', 'Applicants', 'Status', ''], rows, 'No internships have been posted yet.')));
 }
 
 async function renderAdminApplications() {
@@ -471,12 +591,33 @@ async function runAction(request, success, next) {
   if (next) navigate(next); else render();
 }
 
+// The sidebar is a drawer on small screens.
+function toggleMenu(open = !document.getElementById('shell').classList.contains('menu-open')) {
+  const toggle = document.querySelector('.nav-toggle');
+  document.getElementById('shell').classList.toggle('menu-open', open);
+  toggle.setAttribute('aria-expanded', String(open));
+  if (open) document.querySelector('#siteNav nav a').focus(); else toggle.focus();
+}
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.querySelector('.menu-open')) toggleMenu(false);
+});
+
+// Filters apply as soon as one changes. The page is redrawn, so put focus back on the same filter.
+let refocus = '';
+document.addEventListener('change', event => {
+  const form = event.target.closest('form[data-action="filter-internships"]'); if (!form) return;
+  refocus = event.target.name;
+  form.requestSubmit();
+});
+
 document.addEventListener('click', async event => {
+  if (event.target.closest('.menu-open #siteNav a')) toggleMenu(false);
   const target = event.target.closest('[data-action]'); if (!target || target.tagName === 'FORM') return;
   const { action, id } = target.dataset;
   if (action === 'dismiss-flash') target.closest('.notice').remove();
   if (action === 'retry') render();
-  if (action === 'toggle-menu') target.setAttribute('aria-expanded', String(document.getElementById('siteNav').classList.toggle('open')));
+  if (action === 'toggle-menu') toggleMenu();
   if (action === 'toggle-password') {
     const input = target.closest('.password').querySelector('input'); const hidden = input.type === 'password';
     input.type = hidden ? 'text' : 'password'; target.textContent = hidden ? 'Hide' : 'Show';
@@ -525,8 +666,11 @@ document.addEventListener('submit', async event => {
   const form = event.target; const { action } = form.dataset; if (!action) return;
   event.preventDefault();
   const data = Object.fromEntries(new FormData(form).entries());
-  if (action === 'home-search' || action === 'filter-internships') {
-    const query = new URLSearchParams(Object.entries(data).filter(([, value]) => value)).toString();
+  if (action === 'search' || action === 'filter-internships') {
+    // A new search on the listings page keeps the filters already chosen there.
+    const [path, current = ''] = routePath().split('?');
+    const kept = action === 'search' && path === '/internships' ? Object.fromEntries(new URLSearchParams(current)) : {};
+    const query = new URLSearchParams(Object.entries({ ...kept, ...data }).filter(([, value]) => value)).toString();
     navigate(`/internships${query ? `?${query}` : ''}`);
     return;
   }
@@ -542,5 +686,10 @@ document.addEventListener('submit', async event => {
   }
 });
 
-window.addEventListener('hashchange', async () => { await render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', async () => {
+  await render();
+  if (refocus) document.querySelector(`.filters [name="${refocus}"]`)?.focus({ preventScroll: true });
+  else window.scrollTo(0, 0);
+  refocus = '';
+});
 render();
